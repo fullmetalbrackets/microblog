@@ -15,6 +15,7 @@ export async function GET(context) {
 			id: item.url,
 			url: item.url,
 			title: item.title,
+			summary: item.summary,
 			content_html: item.content,
 			date_published: item.pubDate.toISOString(),
 			...(item.imageUrl && { image: item.imageUrl }),

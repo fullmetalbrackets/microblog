@@ -24,10 +24,10 @@ export async function GET(context) {
     <id>${escapeXml(item.url)}</id>
     <published>${item.pubDate.toISOString()}</published>
     <updated>${item.pubDate.toISOString()}</updated>
-    <summary>${escapeXml(SITE_DESCRIPTION)}</summary>
+    <summary>${escapeXml(item.summary)}</summary>
     <content type="html">${escapeXml(item.content)}</content>${
 			item.imageUrl
-				? `\n    <link rel="enclosure" href="${escapeXml(item.imageUrl)}" />`
+				? `\n    <link rel="enclosure" type="${escapeXml(item.imageType)}" href="${escapeXml(item.imageUrl)}" />`
 				: ''
 		}
   </entry>`

@@ -1,8 +1,41 @@
 import { getCollection } from 'astro:content';
 import { marked } from 'marked';
 
+const escapeHtml = (str) =>
+	String(str)
+		.replace(/&/g, '&amp;')
+		.replace(/</g, '&lt;')
+		.replace(/>/g, '&gt;')
+		.replace(/"/g, '&quot;');
+
+const stripTags = (html) =>
+	html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+
+const truncate = (text, max) =>
+	text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+
+const imageTypes = {
+	jpg: 'image/jpeg',
+	jpeg: 'image/jpeg',
+	png: 'image/png',
+	webp: 'image/webp',
+	gif: 'image/gif',
+	avif: 'image/avif',
+	svg: 'image/svg+xml',
+};
+
+const imageMimeType = (url) => {
+	const ext = new URL(url).pathname.split('.').pop()?.toLowerCase() ?? '';
+	return imageTypes[ext] ?? 'image/jpeg';
+};
+
 export async function getFeedItems(context) {
 	const posts = await getCollection('blog');
+	const origin = new URL('/', context.site).origin;
+
+	// Feed readers can't resolve root-relative URLs inside content
+	const absolutize = (html) =>
+		html.replace(/(src|href)="\/(?!\/)/g, `$1="${origin}/`);
 
 	const sorted = posts.sort(
 		(a, b) =>
@@ -29,14 +62,16 @@ export async function getFeedItems(context) {
 				.replace(/<\/[A-Z][^>]*>/g, '')
 				.trim();
 
-			const html = await marked.parse(cleanBody);
+			const html = absolutize(await marked.parse(cleanBody));
 
 			const pubDate = new Date(post.data.pubDate);
 
+			// timeZone: 'UTC' keeps titles identical on every machine
 			const title = pubDate.toLocaleDateString('en-US', {
 				year: 'numeric',
 				month: 'long',
 				day: 'numeric',
+				timeZone: 'UTC',
 			});
 
 			const imageUrl = post.data.image
@@ -45,8 +80,9 @@ export async function getFeedItems(context) {
 					: new URL(post.data.image.src, context.site).toString()
 				: null;
 
+			// alt text and URL are escaped so a quote in the alt can't break the tag
 			const imageHtml = imageUrl
-				? `<img src="${imageUrl}" alt="${post.data.alt ?? ''}" />\n`
+				? `<img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(post.data.alt ?? '')}" />\n`
 				: '';
 
 			return {
@@ -54,6 +90,8 @@ export async function getFeedItems(context) {
 				url: new URL(`/posts/${post.id}/`, context.site).toString(),
 				pubDate,
 				imageUrl,
+				imageType: imageUrl ? imageMimeType(imageUrl) : null,
+				summary: truncate(stripTags(html), 280) || post.data.alt || title,
 				content: imageHtml + html,
 			};
 		})
